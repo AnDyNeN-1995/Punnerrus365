@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="fi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Punnerrushaaste 365</title>
+  <meta name="theme-color" content="#0f172a" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              400: '#fb923c',
+              500: '#f97316',
+              600: '#ea580c',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body { background-color: #090d16; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; }
+    .fade-quote { transition: opacity 0.5s ease-in-out; }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col max-w-md mx-auto bg-[#090d16] shadow-2xl border-x border-slate-800/60">
+
+  <!-- Kirjautumis- / Nimimerkki-ikkuna -->
+  <div id="loginModal" class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700/80 rounded-2xl p-6 text-center shadow-2xl">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center text-3xl shadow-lg shadow-orange-500/20">
+        💪
+      </div>
+      <h1 class="text-2xl font-bold text-white mb-1">Punnerrushaaste 365</h1>
+      <p class="text-slate-400 text-sm mb-6">1.1. = 1 punnerrus • 31.12. = 365 punnerrusta<br>Yhteensä 66 795 toistoa.</p>
+      <input id="nicknameInput" type="text" maxlength="20" placeholder="Kirjoita nimimerkkisi..." class="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-orange-500 mb-4 text-center font-medium" />
+      <button id="startBtn" class="w-full py-3 rounded-xl bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-400 hover:to-red-500 text-white font-bold shadow-lg shadow-orange-600/25 transition active:scale-95">
+        Aloita haaste
+      </button>
+    </div>
+  </div>
+
+  <!-- Yläpalkki -->
+  <header class="sticky top-0 z-30 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80 px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center text-lg shadow-md">💪</div>
+      <div>
+        <h1 class="font-bold text-base leading-tight text-white">Punnerrus 365</h1>
+        <p id="syncStatus" class="text-[11px] text-emerald-400 flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span> Yhdistetään...
+        </p>
+      </div>
+    </div>
+    <button id="userBadge" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-slate-200 hover:bg-slate-700 transition">
+      ...
+    </button>
+  </header>
+
+  <!-- Pääsisältö -->
+  <main class="flex-1 overflow-y-auto px-4 py-4 pb-24 space-y-4">
+
+    <!-- NÄKYMÄ 1: TÄNÄÄN -->
+    <section id="tab-today" class="space-y-4">
+
+      <!-- Tsemppilausekortti -->
+      <div class="bg-gradient-to-r from-slate-900 to-slate-800/90 border border-orange-500/25 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-lg">
+        <div class="flex-1">
+          <p class="text-[10px] uppercase tracking-wider font-bold text-orange-400 mb-1">Päivän tsemppi</p>
+          <p id="quoteText" class="text-sm text-slate-200 italic fade-quote">"Yksi punnerrus tänään on enemmän kuin nolla huomenna."</p>
+        </div>
+        <button id="nextQuoteBtn" title="Uusi tsemppilause" class="w-9 h-9 shrink-0 rounded-xl bg-slate-800 border border-slate-700 hover:border-orange-500/50 text-orange-400 flex items-center justify-center transition active:scale-90">
+          ↻
+        </button>
+      </div>
+
+      <!-- Päivän tavoitekortti -->
+      <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 text-center shadow-xl relative overflow-hidden">
+        <div class="flex items-center justify-between mb-3">
+          <button id="prevDayBtn" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition">‹</button>
+          <div>
+            <p id="selectedDateLabel" class="text-sm font-semibold text-orange-400">1. tammikuuta</p>
+            <p id="dayOfYearLabel" class="text-xs text-slate-400">Päivä 1 / 365</p>
+          </div>
+          <button id="nextDayBtn" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition">›</button>
+        </div>
+
+        <div class="my-4">
+          <p class="text-xs uppercase tracking-widest text-slate-400 mb-1">Päivän tavoite</p>
+          <div id="targetReps" class="text-6xl font-black text-white tracking-tight">1</div>
+          <p class="text-sm text-slate-400 mt-1">punnerrusta</p>
+        </div>
+
+        <!-- Oma edistyminen -->
+        <div class="mt-4 pt-4 border-t border-slate-800/80">
+          <div class="flex justify-between text-xs text-slate-400 mb-1.5">
+            <span id="myProgressText">0 / 66 795 tehty</span>
+            <span id="myPercentText">0.0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="myProgressBar" class="h-full bg-gradient-to-r from-orange-500 to-red-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kirjaamislomake -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <h2 class="font-bold text-sm text-white flex items-center justify-between">
+          <span>Kirjaa suoritus</span>
+          <span id="todayDoneBadge" class="hidden text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">✓ Suoritettu</span>
+        </h2>
+
+        <textarea id="noteInput" rows="2" placeholder="Kommentti (esim. sarjat: 50+50, kova pumppi!)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-orange-500 resize-none"></textarea>
+
+        <div class="flex items-center gap-2">
+          <label class="flex-1 cursor-pointer flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-slate-800 border border-dashed border-slate-600 hover:border-orange-500/70 text-xs font-medium text-slate-300 transition">
+            <span>📷/🎥</span>
+            <span id="mediaLabel">Lisää kuva tai lyhyt klippi</span>
+            <input id="mediaInput" type="file" accept="image/*,video/*" class="hidden" />
+          </label>
+          <button id="clearMediaBtn" class="hidden px-3 py-2.5 rounded-xl bg-slate-800 text-red-400 text-xs font-bold border border-slate-700">✕</button>
+        </div>
+
+        <button id="logBtn" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-400 hover:to-red-500 text-white font-bold text-sm shadow-lg shadow-orange-600/20 transition active:scale-95">
+          Merkkaa suoritetuksi 💪
+        </button>
+      </div>
+    </section>
+
+    <!-- NÄKYMÄ 2: SYÖTE (FEED) -->
+    <section id="tab-feed" class="hidden space-y-3">
+      <h2 class="font-bold text-lg text-white px-1">Kaveriporukan syöte</h2>
+      <div id="feedList" class="space-y-3"></div>
+    </section>
+
+    <!-- NÄKYMÄ 3: TULOSTAULUKKO -->
+    <section id="tab-leaderboard" class="hidden space-y-3">
+      <h2 class="font-bold text-lg text-white px-1">Tulostaulukko</h2>
+      <div id="leaderboardList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- NÄKYMÄ 4: VUOSIKALENTERI -->
+    <section id="tab-calendar" class="hidden space-y-3">
+      <div class="flex items-center justify-between px-1">
+        <h2 class="font-bold text-lg text-white">Vuosikalenteri (365 pv)</h2>
+        <span class="text-xs text-slate-400">Klikkaa päivää</span>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3">
+        <div id="calendarGrid" class="grid grid-cols-10 gap-1.5"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Alavalikko -->
+  <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-2 py-2 flex justify-around z-30">
+    <button data-tab="today" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-orange-400 font-semibold text-[11px]">
+      <span class="text-lg">🔥</span><span>Tänään</span>
+    </button>
+    <button data-tab="feed" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-slate-400 font-medium text-[11px]">
+      <span class="text-lg">📰</span><span>Syöte</span>
+    </button>
+    <button data-tab="leaderboard" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-slate-400 font-medium text-[11px]">
+      <span class="text-lg">🏆</span><span>Tulokset</span>
+    </button>
+    <button data-tab="calendar" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-slate-400 font-medium text-[11px]">
+      <span class="text-lg">📅</span><span>365 pv</span>
+    </button>
+  </nav>
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDcWU_idov2SObLC41Ib
