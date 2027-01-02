@@ -1,3 +1,4 @@
+<!DOCTYPE html>
 <html lang="fi" class="dark">
 <head>
   <meta charset="UTF-8" />
@@ -139,7 +140,7 @@
         <div class="flex items-center gap-2">
           <label class="flex-1 cursor-pointer flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-slate-800 border border-dashed border-slate-600 hover:border-orange-500/70 text-xs font-medium text-slate-300 transition">
             <span>📷/🎥</span>
-            <span id="mediaLabel">Lisää kuva tai lyhyt klippi</span>
+            <span id="mediaLabel">Lisää kuva tai video</span>
             <input id="mediaInput" type="file" accept="image/*,video/*" class="hidden" />
           </label>
           <button id="clearMediaBtn" class="hidden px-3 py-2.5 rounded-xl bg-slate-800 text-red-400 text-xs font-bold border border-slate-700">✕</button>
@@ -207,6 +208,10 @@
       appId: "1:428399755883:web:83648b2caa08900847e72e"
     };
 
+    // Cloudinary-asetukset videoille ja kuville
+    const CLOUDINARY_CLOUD_NAME = "epgcoxdj";
+    const CLOUDINARY_UPLOAD_PRESET = "Punnerrus365";
+
     const TOTAL_YEAR_REPS = 66795; // 1 + 2 + ... + 365
     const QUOTES = [
       "Yksi punnerrus tänään on enemmän kuin nolla huomenna.",
@@ -228,7 +233,7 @@
       uid: null,
       selectedDay: getDayOfYear(new Date()),
       entries: JSON.parse(localStorage.getItem('pushup_entries') || '[]'),
-      mediaData: null,
+      selectedFile: null,
       mediaType: null,
       useCloud: false
     };
@@ -256,29 +261,43 @@
     // Juhlaefektit (30 päivän välein)
     function triggerCelebration(daysCount) {
       if (daysCount > 0 && daysCount % 30 === 0) {
-        // Ensimmäinen aalto: Peruskonfetit
         confetti({
           particleCount: 100,
           spread: 70,
           origin: { y: 0.6 }
         });
-        
-        // Pieni viive ja toinen, räjähdysmäisempi aalto
         setTimeout(() => {
-          confetti({
-            particleCount: 80,
-            angle: 60,
-            spread: 55,
-            origin: { x: 0 }
-          });
-          confetti({
-            particleCount: 80,
-            angle: 120,
-            spread: 55,
-            origin: { x: 1 }
-          });
+          confetti({ particleCount: 80, angle: 60, spread: 55, origin: { x: 0 } });
+          confetti({ particleCount: 80, angle: 120, spread: 55, origin: { x: 1 } });
         }, 300);
       }
+    }
+
+    // Lataa kuva/video Cloudinaryyn
+    async function uploadToCloudinary(file) {
+      const isVideo = file.type.startsWith('video');
+      const resourceType = isVideo ? 'video' : 'image';
+      const url = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/${resourceType}/upload`;
+
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+
+      const res = await fetch(url, {
+        method: 'POST',
+        body: formData
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.error?.message || `Lataus epäonnistui (${res.status})`);
+      }
+
+      const data = await res.json();
+      return {
+        url: data.secure_url,
+        type: isVideo ? 'video' : 'image'
+      };
     }
 
     // UI-viittaukset
@@ -376,7 +395,7 @@
       if (state.selectedDay < 365) { state.selectedDay++; renderToday(); }
     });
 
-    // Media-liite
+    // Media-liite (Cloudinary)
     const mediaInput = document.getElementById('mediaInput');
     const mediaLabel = document.getElementById('mediaLabel');
     const clearMediaBtn = document.getElementById('clearMediaBtn');
@@ -384,26 +403,17 @@
     mediaInput.addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      if (file.size > 700 * 1024) {
-        alert('Tiedosto on liian suuri pilvitietokantaan (max ~700 kt). Valitse kuva tai hyvin lyhyt/kevyt klippi.');
-        mediaInput.value = '';
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        state.mediaData = reader.result;
-        state.mediaType = file.type.startsWith('video') ? 'video' : 'image';
-        mediaLabel.textContent = `Liitetty: ${file.name.slice(0, 18)}`;
-        clearMediaBtn.classList.remove('hidden');
-      };
-      reader.readAsDataURL(file);
+      state.selectedFile = file;
+      state.mediaType = file.type.startsWith('video') ? 'video' : 'image';
+      mediaLabel.textContent = `Liitetty: ${file.name.slice(0, 18)}`;
+      clearMediaBtn.classList.remove('hidden');
     });
 
     clearMediaBtn.addEventListener('click', () => {
-      state.mediaData = null;
+      state.selectedFile = null;
       state.mediaType = null;
       mediaInput.value = '';
-      mediaLabel.textContent = 'Lisää kuva tai lyhyt klippi';
+      mediaLabel.textContent = 'Lisää kuva tai video';
       clearMediaBtn.classList.add('hidden');
     });
 
@@ -414,21 +424,32 @@
       const day = state.selectedDay;
       const entryId = `${state.user.toLowerCase().replace(/[^a-z0-9]/g, '_')}_day_${day}`;
 
-      const entry = {
-        user: state.user,
-        day: day,
-        reps: day,
-        note: note,
-        mediaData: state.mediaData || null,
-        mediaType: state.mediaType || null,
-        timestamp: Date.now()
-      };
-
       const btn = document.getElementById('logBtn');
       btn.disabled = true;
-      btn.textContent = 'Tallennetaan...';
+
+      let mediaUrl = null;
+      let mediaType = null;
 
       try {
+        if (state.selectedFile) {
+          btn.textContent = state.mediaType === 'video' ? 'Ladataan videota...' : 'Ladataan kuvaa...';
+          const uploaded = await uploadToCloudinary(state.selectedFile);
+          mediaUrl = uploaded.url;
+          mediaType = uploaded.type;
+        }
+
+        btn.textContent = 'Tallennetaan...';
+
+        const entry = {
+          user: state.user,
+          day: day,
+          reps: day,
+          note: note,
+          mediaData: mediaUrl || null,
+          mediaType: mediaType || null,
+          timestamp: Date.now()
+        };
+
         if (state.useCloud && db) {
           await setDoc(doc(db, 'pushup_entries', entryId), entry);
         } else {
